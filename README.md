@@ -1,0 +1,2 @@
+# Smart-Community-Health-Surveillance-and-Early-Warning-System
+Role-based web platform for early warning of rural waterborne-disease outbreaks in Karnataka. ASHA workers report PII-free syndromic cases and water-quality tests; a rule engine raises auditable alerts, and an XGBoost model with SHAP explanations scores village risk using case, water and Open-Meteo weather data. Django REST + React + PostgreSQL.
