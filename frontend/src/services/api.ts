@@ -224,10 +224,4 @@ export const extensionsApi = {
     const res = await apiClient.get('/analytics/extensions/status/');
     return res.data;
   },
-  getVillageRisk: async (villageId: string, leadTimeDays: number = 7) => {
-    const res = await apiClient.get(`/analytics/extensions/risk/${villageId}/`, {
-      params: { lead_time_days: leadTimeDays },
-    });
-    return res.data;
-  },
 };

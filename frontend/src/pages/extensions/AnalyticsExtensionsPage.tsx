@@ -1,15 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { extensionsApi, locationsApi } from '../../services/api';
-import type { Village } from '../../types';
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from 'recharts';
+import React, { useEffect } from 'react';
+import { extensionsApi } from '../../services/api';
 import {
   Cpu,
   Shield,
@@ -18,141 +8,8 @@ import {
   GitBranch,
   TrendingUp,
   Sliders,
-  Award,
-  AlertTriangle,
-  Loader2,
+  Award
 } from 'lucide-react';
-
-const RISK_COLORS: Record<string, string> = {
-  LOW: '#22c55e',
-  MEDIUM: '#eab308',
-  HIGH: '#f97316',
-  CRITICAL: '#ef4444',
-};
-
-const VillageRiskPredictor: React.FC = () => {
-  const [villages, setVillages] = useState<Village[]>([]);
-  const [selectedVillageId, setSelectedVillageId] = useState<string>('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<any>(null);
-
-  useEffect(() => {
-    locationsApi.getVillages().then(setVillages).catch(() => setVillages([]));
-  }, []);
-
-  const runPrediction = async () => {
-    if (!selectedVillageId) return;
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    try {
-      const data = await extensionsApi.getVillageRisk(selectedVillageId, 7);
-      if (data.status === 'PHASE_2_RESERVED') {
-        setError(data.message || 'Model not trained yet.');
-      } else {
-        setResult(data);
-      }
-    } catch (err: any) {
-      setError(
-        err?.response?.data?.message ||
-          'Prediction failed. Is the backend running and the model trained?'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const chartData = (result?.top_drivers ?? [])
-    .slice(0, 6)
-    .map((d: any) => ({ name: d.feature, impact: d.shap_value }));
-
-  return (
-    <div className="card">
-      <div className="card-header">
-        <h3 className="card-title" style={{ fontSize: '1rem' }}>
-          <TrendingUp size={18} color="var(--accent-teal)" />
-          Live Village Outbreak Risk Prediction (XGBoost + SHAP)
-        </h3>
-        <span className="badge badge-info">Phase 2 — Active</span>
-      </div>
-
-      <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
-        Select a village to run the trained XGBoost model against its live weather, water-quality,
-        and surveillance data, and see exactly which factors are driving the prediction via SHAP.
-      </p>
-
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1rem' }}>
-        <select
-          value={selectedVillageId}
-          onChange={(e) => setSelectedVillageId(e.target.value)}
-          style={{ padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-sm)', minWidth: '220px' }}
-        >
-          <option value="">Select a village…</option>
-          {villages.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name} ({v.block_name})
-            </option>
-          ))}
-        </select>
-        <button className="btn btn-primary" onClick={runPrediction} disabled={!selectedVillageId || loading}>
-          {loading ? <Loader2 size={16} className="spin" /> : 'Predict Risk'}
-        </button>
-      </div>
-
-      {error && (
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', padding: '0.75rem', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 'var(--radius-sm)', fontSize: '0.85rem' }}>
-          <AlertTriangle size={16} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {result && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Risk Level (next 7 days)</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: RISK_COLORS[result.risk_level] }}>
-                {result.risk_level}
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Predicted Probability</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{(result.probability * 100).toFixed(1)}%</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Model Base Rate</div>
-              <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{(result.base_rate * 100).toFixed(1)}%</div>
-            </div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.5rem' }}>
-              What's driving this prediction (SHAP feature attribution)
-            </div>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={chartData} layout="vertical" margin={{ left: 30 }}>
-                <XAxis type="number" />
-                <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="impact">
-                  {chartData.map((entry: any, i: number) => (
-                    <Cell key={i} fill={entry.impact > 0 ? '#ef4444' : '#22c55e'} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-            <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-              Red bars push risk up, green bars push risk down. Bar length = strength of that feature's
-              contribution to this specific village's prediction (TreeSHAP local attribution).
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 
 export const AnalyticsExtensionsPage: React.FC = () => {
   useEffect(() => {
@@ -198,9 +55,6 @@ export const AnalyticsExtensionsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Live Phase 2 Prediction Panel */}
-      <VillageRiskPredictor />
-
       {/* 7 Core Phase 2 Extension Point Modules Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem' }}>
         {/* 1. XGBoost */}
@@ -210,7 +64,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <TrendingUp size={18} color="var(--accent-teal)" />
               1. XGBoost Early Warning Predictor
             </h3>
-            <span className="badge badge-safe">Phase 2 — Active</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             Gradient boosted tree model trained on aggregated rainfall lags, soil moisture, temperature anomalies, and historical syndromic case spikes.
@@ -227,7 +81,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <GitBranch size={18} color="var(--accent-blue)" />
               2. Random Forest Baseline Model
             </h3>
-            <span className="badge badge-medium">Phase 3</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             Ensemble decision trees serving as a robust benchmark classifier across environmental features and water quality indicators.
@@ -244,7 +98,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <Sparkles size={18} color="#c084fc" />
               3. Explainable AI (TreeSHAP)
             </h3>
-            <span className="badge badge-safe">Phase 2 — Active</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             Local and global feature attribution via Shapley values, highlighting why a specific village was flagged as high risk (e.g. 7-day rainfall runoff contribution).
@@ -261,7 +115,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <Shield size={18} color="var(--accent-cyan)" />
               4. Uncertainty Estimation
             </h3>
-            <span className="badge badge-medium">Phase 3</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             Conformal prediction and probabilistic intervals providing epidemiological confidence bounds to prevent false alarms.
@@ -278,7 +132,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <Sliders size={18} color="var(--status-high)" />
               5. Counterfactual Explanations
             </h3>
-            <span className="badge badge-medium">Phase 3</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             'What-if' actionable recourse generation (e.g., "If turbidity drops below 3.0 NTU and residual chlorine increases to 0.4 mg/L, risk score decreases by 65%").
@@ -295,7 +149,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <Award size={18} color="var(--status-safe)" />
               6. Targeted Public Health Interventions
             </h3>
-            <span className="badge badge-medium">Phase 3</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             Prescriptive decision support engine recommending optimal mitigation protocols (Chlorine tablet distribution, tube well sanitization, medical camp dispatch).
@@ -312,7 +166,7 @@ export const AnalyticsExtensionsPage: React.FC = () => {
               <Layers size={18} color="var(--accent-purple)" />
               7. Lead-Time Evaluation Horizon
             </h3>
-            <span className="badge badge-medium">Phase 3</span>
+            <span className="badge badge-medium">Phase 2</span>
           </div>
           <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1rem' }}>
             Rigorous evaluation benchmarks assessing model sensitivity, specificity, and outbreak lead-times (3-Day, 7-Day, and 14-Day early warning horizons).
